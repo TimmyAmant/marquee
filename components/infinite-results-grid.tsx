@@ -10,6 +10,13 @@ import { loadMoreDiscoverItems, loadMoreDiscoverList } from "@/app/discover/acti
 import { loadMoreSearchSection } from "@/app/search/actions";
 import type { DiscoverCardData, DiscoverFetchParams } from "@/app/discover/fetch-items";
 import { useT } from "@/lib/i18n/client";
+import { withFresh } from "@/lib/ui/history-memory";
+import { useRememberedList, useRestoredList } from "@/lib/ui/history-restore";
+
+/** What the grid had loaded, for Back/Forward (lib/ui/history-restore.tsx). */
+type GridMemory = { items: DiscoverCardData[]; hasNextPage: boolean; nextPage: number };
+
+const cardKey = (item: DiscoverCardData) => `${item.mediaType}:${item.tmdbId}`;
 
 /**
  * Movies/Series' results grid — server-rendered with the first page, then
@@ -49,11 +56,15 @@ export function InfiniteResultsGrid({
   emptyMessage?: string;
 }) {
   const t = useT();
-  const [items, setItems] = useState(initialItems);
-  const [hasNextPage, setHasNextPage] = useState(initialHasNextPage);
+  // Back/Forward to this grid: every page the reader had scrolled through,
+  // not just the first, so they land back where they were.
+  const restored = useRestoredList<GridMemory>("results");
+  const [items, setItems] = useState(() => (restored ? withFresh(restored.items, initialItems, cardKey) : initialItems));
+  const [hasNextPage, setHasNextPage] = useState(restored?.hasNextPage ?? initialHasNextPage);
   const [isPending, startTransition] = useTransition();
-  const nextPageRef = useRef(2);
+  const nextPageRef = useRef(restored?.nextPage ?? 2);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  useRememberedList<GridMemory>("results", () => ({ items, hasNextPage, nextPage: nextPageRef.current }));
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -79,8 +90,8 @@ export function InfiniteResultsGrid({
             // a title already shown in an earlier batch can reappear at the
             // start of this one — drop anything already on screen instead
             // of showing it twice back to back.
-            const seen = new Set(prev.map((i) => `${i.mediaType}:${i.tmdbId}`));
-            const fresh = result.items.filter((i) => !seen.has(`${i.mediaType}:${i.tmdbId}`));
+            const seen = new Set(prev.map(cardKey));
+            const fresh = result.items.filter((i) => !seen.has(cardKey(i)));
             return [...prev, ...fresh];
           });
           setHasNextPage(result.hasNextPage);

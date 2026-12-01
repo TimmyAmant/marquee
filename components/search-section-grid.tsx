@@ -8,6 +8,19 @@ import { loadMoreSearchSection } from "@/app/search/actions";
 import type { SearchCompanyCard, SearchPersonCard } from "@/lib/pages/search";
 import { useT } from "@/lib/i18n/client";
 import { companyHref } from "@/lib/search/links";
+import { withFresh } from "@/lib/ui/history-memory";
+import { useRememberedList, useRestoredList } from "@/lib/ui/history-restore";
+
+/** What the grid had loaded, for Back/Forward (lib/ui/history-restore.tsx). */
+type SectionMemory = {
+  people: SearchPersonCard[];
+  companies: SearchCompanyCard[];
+  hasNextPage: boolean;
+  nextPage: number;
+};
+
+const personKey = (person: SearchPersonCard) => String(person.tmdbId);
+const companyKey = (company: SearchCompanyCard) => `${company.kind}:${company.tmdbId}`;
 
 /** The grid search's People section uses, on the results page and its See all. */
 export const PEOPLE_GRID_CLASS = "grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8";
@@ -65,12 +78,27 @@ export function SearchSectionGrid(
 ) {
   const t = useT();
   const { query, type, signedIn } = props;
-  const [people, setPeople] = useState(props.type === "person" ? props.initialItems : []);
-  const [companies, setCompanies] = useState(props.type === "company" ? props.initialItems : []);
-  const [hasNextPage, setHasNextPage] = useState(props.initialHasNextPage);
+  // Back/Forward: every page the reader had scrolled through (see
+  // InfiniteResultsGrid).
+  const restored = useRestoredList<SectionMemory>("search-section");
+  const [people, setPeople] = useState(() => {
+    const fresh = props.type === "person" ? props.initialItems : [];
+    return restored ? withFresh(restored.people, fresh, personKey) : fresh;
+  });
+  const [companies, setCompanies] = useState(() => {
+    const fresh = props.type === "company" ? props.initialItems : [];
+    return restored ? withFresh(restored.companies, fresh, companyKey) : fresh;
+  });
+  const [hasNextPage, setHasNextPage] = useState(restored?.hasNextPage ?? props.initialHasNextPage);
   const [isPending, startTransition] = useTransition();
-  const nextPageRef = useRef(2);
+  const nextPageRef = useRef(restored?.nextPage ?? 2);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  useRememberedList<SectionMemory>("search-section", () => ({
+    people,
+    companies,
+    hasNextPage,
+    nextPage: nextPageRef.current,
+  }));
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -83,13 +111,13 @@ export function SearchSectionGrid(
           const { section, hasNextPage: more } = await loadMoreSearchSection(query, type, page);
           if (section?.kind === "person") {
             setPeople((prev) => {
-              const seen = new Set(prev.map((p) => p.tmdbId));
-              return [...prev, ...section.items.filter((p) => !seen.has(p.tmdbId))];
+              const seen = new Set(prev.map(personKey));
+              return [...prev, ...section.items.filter((p) => !seen.has(personKey(p)))];
             });
           } else if (section?.kind === "company") {
             setCompanies((prev) => {
-              const seen = new Set(prev.map((c) => `${c.kind}:${c.tmdbId}`));
-              return [...prev, ...section.items.filter((c) => !seen.has(`${c.kind}:${c.tmdbId}`))];
+              const seen = new Set(prev.map(companyKey));
+              return [...prev, ...section.items.filter((c) => !seen.has(companyKey(c)))];
             });
           }
           setHasNextPage(more);

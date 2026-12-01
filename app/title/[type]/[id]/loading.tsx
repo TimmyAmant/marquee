@@ -21,12 +21,13 @@ const BAR = "rounded-md bg-text-primary/[0.08] motion-safe:animate-pulse";
  * as bars, the facts card and the Cast row — in the page's colours. The
  * app-wide fallback (app/loading.tsx) is a poster grid, which flashed up
  * before every title page; this one lines up with the page that replaces it,
- * and the artwork then fades in over the same surface.
+ * and the artwork then fades in over the same surface. data-route-loading:
+ * see app/loading.tsx.
  */
 export default function TitleLoading() {
   const t = useT();
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div aria-busy="true" aria-live="polite" data-route-loading>
       <span className="sr-only">{t("common.loading")}</span>
       <div className={TITLE_HERO_FRAME} aria-hidden>
         <TitleBackdrop />

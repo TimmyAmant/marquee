@@ -2,12 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Manrope } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
+import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { Sidebar } from "@/components/sidebar";
 import { ThemeSync } from "@/components/theme-sync";
 import { ToastHost } from "@/components/toast";
 import { CollectionPromptHost } from "@/components/collection-prompt";
+import { HistoryRestore } from "@/lib/ui/history-restore";
 import { parseRailLabels, parseRailPosition, RAIL_COOKIE, RAIL_LABELS_COOKIE } from "@/lib/rail-position";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -96,6 +98,11 @@ export default async function RootLayout({
           </div>
           <ToastHost />
           <CollectionPromptHost />
+          {/* Back/Forward return to the reader's place on the page. Its own
+              boundary: it reads useSearchParams. */}
+          <Suspense fallback={null}>
+            <HistoryRestore />
+          </Suspense>
         </I18nProvider>
       </body>
     </html>

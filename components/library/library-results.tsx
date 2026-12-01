@@ -15,6 +15,13 @@ import { formatBytes } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import type { Translator } from "@/lib/i18n/translator";
 import type { LibraryEntry } from "@/lib/api/types";
+import { withFresh } from "@/lib/ui/history-memory";
+import { useRememberedList, useRestoredList } from "@/lib/ui/history-restore";
+
+/** What the results had loaded, for Back/Forward (lib/ui/history-restore.tsx). */
+type ResultsMemory = { entries: LibraryEntry[]; page: number; pages: number };
+
+const entryKey = (entry: LibraryEntry) => `${entry.mediaType}:${entry.tmdbId}`;
 
 /** Brand names, never translated. */
 const SOURCE_LABELS = { plex: "Plex", jellyfin: "Jellyfin", sonarr: "Sonarr", radarr: "Radarr" } as const;
@@ -51,9 +58,15 @@ export function LibraryResults({
   isAdmin: boolean;
 }) {
   const t = useT();
-  const [entries, setEntries] = useState(initialEntries);
-  const [page, setPage] = useState(initialPage);
-  const [pages, setPages] = useState(totalPages);
+  // Back/Forward: every page the reader had scrolled through (see
+  // InfiniteResultsGrid).
+  const restored = useRestoredList<ResultsMemory>("library");
+  const [entries, setEntries] = useState(() =>
+    restored ? withFresh(restored.entries, initialEntries, entryKey) : initialEntries,
+  );
+  const [page, setPage] = useState(restored?.page ?? initialPage);
+  const [pages, setPages] = useState(restored?.pages ?? totalPages);
+  useRememberedList<ResultsMemory>("library", () => ({ entries, page, pages }));
   const [failed, setFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -66,8 +79,8 @@ export function LibraryResults({
       try {
         const result = await loadMoreLibraryAction(raw, page + 1);
         setEntries((prev) => {
-          const seen = new Set(prev.map((e) => `${e.mediaType}:${e.tmdbId}`));
-          return [...prev, ...result.entries.filter((e) => !seen.has(`${e.mediaType}:${e.tmdbId}`))];
+          const seen = new Set(prev.map(entryKey));
+          return [...prev, ...result.entries.filter((e) => !seen.has(entryKey(e)))];
         });
         setPage(result.page);
         setPages(result.totalPages);

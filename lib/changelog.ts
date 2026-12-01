@@ -11,6 +11,13 @@ export type ChangelogEntry = {
  * from 0.7.0 onward is written at push time. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.77.2",
+    date: "2026-12-01",
+    changes: [
+      "Going back to a list now puts you where you left it. Request (or favorite) a title from far down Movies, Series, Search, Library, a Discover list or a studio or person page, go back, and you're at the same poster again instead of the top of the page. Far down a long list, back used to lose everything past the first screenfuls too. On the website, including the iPhone Home Screen app.",
+    ],
+  },
+  {
     version: "0.77.1",
     date: "2026-11-11",
     changes: [

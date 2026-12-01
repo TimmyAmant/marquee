@@ -16,6 +16,7 @@ import type { MessageKey, Translator } from "@/lib/i18n/translator";
 import { resolutionTierOf } from "@/lib/quality";
 import type { EpisodeCounts } from "@/lib/library/episode-counts";
 import { CREDIT_FILTERS, matchesCreditFilter, type CreditFilter, type CreditKind } from "@/lib/tmdb/credit-kind";
+import { useRememberedList, useRestoredList } from "@/lib/ui/history-restore";
 
 export type MediaEntry = {
   titleId: string;
@@ -275,8 +276,12 @@ export function MediaList({
   // A studio's catalog runs to thousands of titles: the list draws a chunk
   // at a time, the next as the reader nears the end, instead of every card
   // up front. A new filter, search or order starts over from the first.
-  const [shown, setShown] = useState({ sorted: sortedEntries, count: RENDER_CHUNK });
+  // Back/Forward draws as many as the reader had reached, so the page is long
+  // enough to return to their place (lib/ui/history-restore.tsx).
+  const restored = useRestoredList<{ count: number }>("media-list");
+  const [shown, setShown] = useState(() => ({ sorted: sortedEntries, count: restored?.count ?? RENDER_CHUNK }));
   const shownCount = shown.sorted === sortedEntries ? shown.count : RENDER_CHUNK;
+  useRememberedList("media-list", () => ({ count: shownCount }));
   const visibleEntries = sortedEntries.slice(0, shownCount);
   const hasMoreToShow = shownCount < sortedEntries.length;
   const sentinelRef = useRef<HTMLDivElement>(null);
